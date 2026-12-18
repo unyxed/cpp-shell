@@ -22,6 +22,9 @@ int main() {
     }
 
     if (!commands.empty()) {
+      if (commands.size() == 1 && commands[0] == "exit") {
+        return 0;
+      }
       std::cerr << commands[0] << ": command not found" << std::endl;
     }
   }
