@@ -22,10 +22,18 @@ int main() {
     }
 
     if (!commands.empty()) {
-      if (commands.size() == 1 && commands[0] == "exit") {
-        return 0;
+      // handle "exit" built-in
+      if (commands.size() == 1 && commands[0] == "exit") return 0;
+
+      // handle "echo" built-in
+      else if (commands[0] == "echo") {
+        for (std::size_t i{1}; i < commands.size(); ++i) {
+          std::cout << commands[i] << " ";
+        }
+        std::cout << std::endl;
+      } else {
+        std::cerr << commands[0] << ": command not found" << std::endl;
       }
-      std::cerr << commands[0] << ": command not found" << std::endl;
     }
   }
 }
