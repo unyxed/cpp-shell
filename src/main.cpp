@@ -2,13 +2,21 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <sys/types.h>
 #include <vector>
 #include <unordered_set>
 #include <filesystem>
 #include <optional>
 #include <unistd.h>
+#include <sys/wait.h>
 
 namespace fs = std::filesystem;
+
+bool is_executable(std::string cmd) {
+  if (!fs::is_regular_file(cmd)) return false;
+  if (access(cmd.c_str(), X_OK) == 0) return true;
+  return false;
+}
 
 std::optional<fs::path> find_in_path(std::string_view cmd)  {
 
@@ -21,13 +29,15 @@ std::optional<fs::path> find_in_path(std::string_view cmd)  {
     if (dir.empty()) continue;
 
     fs::path abs_cmd = fs::absolute(dir) / cmd;
-    if (!fs::is_regular_file(abs_cmd)) continue;
-    if (access(abs_cmd.c_str(), X_OK) == 0) {
-      return abs_cmd;
-    }
+    if (is_executable(abs_cmd)) return abs_cmd;
   }
 
   return std::nullopt;
+}
+
+void print_working_directory() {
+  fs::path cwd = fs::current_path();
+  std::cout << cwd.c_str() << '\n';
 }
 
 int main() {
@@ -37,7 +47,7 @@ int main() {
 
   std::string input_line;
 
-  std::unordered_set<std::string> builtins { "exit", "echo", "type" };
+  std::unordered_set<std::string> builtins { "exit", "echo", "type", "pwd" };
 
   while(true) {
     std::vector<std::string> commands;
@@ -73,6 +83,28 @@ int main() {
           std::cout << commands[1] << " is " << cmd_path->c_str() << '\n';
         } else {
           std::cerr << commands[1] << ": not found" << '\n';
+        }
+      }
+
+      else if (commands[0] == "pwd") {
+        print_working_directory();
+      }
+
+      else if (std::optional<fs::path> cmd_path = find_in_path(commands[0]); cmd_path != std::nullopt) {
+        pid_t child = fork();
+        if (child == 0) { 
+          // for the child process only
+          std::vector<char*> args;
+          for (auto& arg: commands) {
+            args.push_back(arg.data());
+          }
+          args.push_back(nullptr);
+          execv(cmd_path->c_str(), args.data());
+        } else if (child > 0) {
+          waitpid(child, nullptr, 0);
+        } else {
+          // fork() failed (child == -1)
+          std::cerr << "fork failed\n";
         }
       }
 
